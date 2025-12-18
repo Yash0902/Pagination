@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../bloc/request_bloc.dart';
 import '../bloc/request_event.dart';
@@ -12,12 +13,25 @@ class RequestScreen extends StatefulWidget {
 }
 
 class _RequestScreenState extends State<RequestScreen> {
+  final ScrollController _scrollController = ScrollController();
+
   @override
   void initState() {
-    // TODO: implement initState
     super.initState();
     context.read<RequestBloc>().add(RequestFetchingData(1));
+
+    _scrollController.addListener(() {
+      if (_scrollController.position.userScrollDirection ==
+          ScrollDirection.reverse &&
+          _scrollController.position.pixels >=
+              _scrollController.position.maxScrollExtent - 300) {
+
+        final bloc = context.read<RequestBloc>();
+        bloc.add(RequestFetchingData(bloc.state.currentPage! + 1));
+      }
+    });
   }
+
 
   @override
   Widget build(BuildContext context) {
@@ -32,8 +46,13 @@ class _RequestScreenState extends State<RequestScreen> {
             padding: const EdgeInsets.all(16),
             child: Column(
               children: [
-                Expanded(child: _buildContent(state)),
-                _paginationControls(context, state),
+                Expanded(child: _buildContent(state,_scrollController)),
+                Container(
+                  child:Center(
+                     child:state.loading!
+                          ? CircularProgressIndicator():SizedBox.shrink()
+                  ),
+                )
               ],
             ),
           ),
@@ -43,55 +62,31 @@ class _RequestScreenState extends State<RequestScreen> {
   }
 }
 
-Widget _buildContent(RequestState state) {
-  final posts = state.postData?.posts;
-  return ListView.builder(
-    itemCount: posts?.length,
+Widget _buildContent(RequestState state,ScrollController _scrollController) {
+  final posts = state.allPosts;
+  return posts != null ?  ListView.builder(
+
+    controller: _scrollController,
+    itemCount: posts.length,
     itemBuilder: (context, index) {
-      final post = posts?[index];
+      final post = posts[index];
       return ListTile(
-        splashColor: Colors.red,
-        leading: Text(post?.id.toString() ?? ''),
-        title: Text(post?.title ?? ''),
-        subtitle: Text(post?.body ?? ''),
+        leading:Container(
+          width: 30,
+          height: 30,
+          decoration: BoxDecoration(
+            color: Colors.blue.shade100,
+            borderRadius: BorderRadius.circular(15),
+          ),
+          child: Center(
+            child: Text(post.id.toString() ?? ''),
+          ),
+        ),
+        title: Text(post.title ?? ''),
+        subtitle: Text(post.body ?? ''),
       );
     },
+  ): Center(
+    child: Text("No Data Available"),
   );
-}
-
-//
-Widget _paginationControls(BuildContext context, RequestState state) {
-  return state.loading!
-      ? CircularProgressIndicator() : Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            IconButton(
-              icon: const Icon(Icons.chevron_left),
-              onPressed: state.currentPage! > 1
-                  ? () {
-                      context.read<RequestBloc>().add(
-                        RequestFetchingData(state.currentPage! - 1),
-                      );
-                    }
-                  : null,
-            ),
-
-            Text(
-              "${state.currentPage} / ${state.totalPages}",
-              style: const TextStyle(fontWeight: FontWeight.bold),
-            ),
-
-            IconButton(
-              icon: const Icon(Icons.chevron_right),
-              onPressed: state.currentPage! < state.totalPages!
-                  ? () {
-                      context.read<RequestBloc>().add(
-                        RequestFetchingData(state.currentPage! + 1),
-                      );
-                    }
-                  : null,
-            ),
-          ],
-        )
-      ;
 }
